@@ -1,6 +1,8 @@
 'use client';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { Placeholder } from '@tiptap/extensions';
+import { initials, relativeTime, userColor } from '@/lib/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,7 +22,7 @@ function Toolbar({ editor }: { editor: Editor }) {
     }),
   });
   const btn = (label: React.ReactNode, title: string, active: boolean, run: () => void, disabled = false) => (
-    <button type="button" className={`tb-btn${active ? ' active' : ''}`} title={title} aria-label={title}
+    <button type="button" className={`tb${active ? ' on' : ''}`} title={title} aria-label={title}
       aria-pressed={active} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={run}>{label}</button>
   );
   const c = () => editor.chain().focus();
@@ -39,24 +41,27 @@ function Toolbar({ editor }: { editor: Editor }) {
       {btn(<u>U</u>, 'Underline (Ctrl+U)', s.underline, () => c().toggleUnderline().run())}
       {btn(<s>S</s>, 'Strikethrough', s.strike, () => c().toggleStrike().run())}
       <span className="tb-sep" />
-      {btn('• List', 'Bulleted list', s.bullet, () => c().toggleBulletList().run())}
-      {btn('1. List', 'Numbered list', s.ordered, () => c().toggleOrderedList().run())}
+      {btn('•', 'Bulleted list', s.bullet, () => c().toggleBulletList().run())}
+      {btn('1.', 'Numbered list', s.ordered, () => c().toggleOrderedList().run())}
       {btn('❝', 'Quote', s.quote, () => c().toggleBlockquote().run())}
     </div>
   );
 }
 
 const STATUS_TEXT: Record<SaveState, string> = {
-  saved: 'All changes saved', dirty: 'Unsaved changes…', saving: 'Saving…', error: 'Save failed — retrying',
+  saved: 'Saved', dirty: 'Editing…', saving: 'Saving…', error: 'Save failed — retrying',
 };
 
-export default function DocEditor({ doc, initialShares }: { doc: DocDetail; initialShares: ShareEntry[] }) {
+export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail; initialShares: ShareEntry[]; user: { id: string; name: string } }) {
   const router = useRouter();
   const editable = doc.role === 'owner' || doc.role === 'editor';
   const [title, setTitle] = useState(doc.title);
   const [savedTitle, setSavedTitle] = useState(doc.title);
   const [status, setStatus] = useState<SaveState>('saved');
   const [error, setError] = useState('');
+  const [shares, setShares] = useState(initialShares);
+  const [words, setWords] = useState(0);
+  const countWords = (e: Editor) => setWords(e.getText().match(/\S+/g)?.length ?? 0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<{ title?: string; content?: string }>({});
 
@@ -94,11 +99,15 @@ export default function DocEditor({ doc, initialShares }: { doc: DocDetail; init
   }, [flush]);
 
   const editor = useEditor({
-    extensions: [StarterKit.configure({ link: false })],
+    extensions: [
+      StarterKit.configure({ link: false }),
+      Placeholder.configure({ placeholder: 'Start writing…' }),
+    ],
     content: doc.content || '<p></p>',
     editable,
     immediatelyRender: false,
-    onUpdate: ({ editor: e }) => schedule({ content: e.getHTML() }),
+    onCreate: ({ editor: e }) => countWords(e),
+    onUpdate: ({ editor: e }) => { countWords(e); schedule({ content: e.getHTML() }); },
   });
 
   // Warn before leaving with unsaved changes, and flush when navigating away inside the app.
@@ -122,31 +131,53 @@ export default function DocEditor({ doc, initialShares }: { doc: DocDetail; init
     if (res.ok) { router.push('/'); router.refresh(); } else setError('Could not delete document');
   }
 
+  const people = [{ user_id: doc.owner_id, name: doc.owner_name }, ...shares];
+
   return (
-    <div className="editor-shell">
-      <section>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-          <Link href="/" className="btn" aria-label="Back to documents">←</Link>
-          <input className="title-input" value={title} disabled={!editable} maxLength={200} aria-label="Document title"
-            onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle}
-            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
-          {editable && <span className={`save-status${status === 'error' ? ' error' : ''}`} aria-live="polite">{error || STATUS_TEXT[status]}</span>}
-        </div>
-        {!editable && <div className="readonly-banner">View only — {doc.owner_name} shared this document with you as a viewer.</div>}
-        {editor && editable && <Toolbar editor={editor} />}
-        <div className="page" style={!editable ? { borderTop: '1px solid var(--border)', borderRadius: 'var(--radius)' } : undefined}>
-          <EditorContent editor={editor} />
-        </div>
-      </section>
-      <aside>
-        <SharePanel doc={doc} initialShares={initialShares} />
-        {doc.role === 'owner' && (
-          <button className="btn btn-danger" style={{ marginTop: 12, width: '100%' }}
-            onClick={() => { if (window.confirm('Delete this document for everyone? This cannot be undone.')) void remove(); }}>
-            Delete document
-          </button>
-        )}
-      </aside>
-    </div>
+    <>
+      <div className="doc-bar">
+        <Link href="/" className="brand" aria-label="Back to your desk">ajaia<span className="brand-dot" />docs</Link>
+        <Link href="/" className="btn btn-ghost">← Desk</Link>
+        <span className="mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320 }}>/ {title || 'Untitled document'}</span>
+        <div className="spacer" />
+        {editable
+          ? <span className={`status mono ${status}`} aria-live="polite"><i />{error || STATUS_TEXT[status]}</span>
+          : <span className="readonly">👁 View only</span>}
+        <span className="stack" title={people.map((p) => p.name).join(', ')}>
+          {people.map((p) => (
+            <span key={p.user_id} className="avatar" style={{ ['--c' as string]: userColor(p.user_id) }}>{initials(p.name)}</span>
+          ))}
+        </span>
+        <span className="mono" style={{ borderLeft: '1px solid var(--line-2)', paddingLeft: 14 }}>you: {user.name.split(' ')[0]}</span>
+      </div>
+      <div className="desk">
+        <section>
+          {editor && editable && <Toolbar editor={editor} />}
+          <article className="sheet">
+            <input className="sheet-title" value={title} disabled={!editable} maxLength={200} aria-label="Document title"
+              placeholder="Untitled document"
+              onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editor?.commands.focus('start'); } }} />
+            <div className="sheet-meta">
+              <span className="avatar" style={{ ['--c' as string]: userColor(doc.owner_id) }}>{initials(doc.owner_name)}</span>
+              <span className="mono">by {doc.owner_name}</span>
+              <span className="mono">· {words} words · {Math.max(1, Math.round(words / 220))} min read</span>
+              <span className="mono" suppressHydrationWarning>· edited {relativeTime(doc.updated_at)}</span>
+              {!editable && <span className="mono">· shared with you as viewer</span>}
+            </div>
+            <EditorContent editor={editor} />
+          </article>
+        </section>
+        <aside>
+          <SharePanel doc={doc} shares={shares} onChange={setShares} />
+          {doc.role === 'owner' && (
+            <button className="btn btn-danger" style={{ marginTop: 14, width: '100%', justifyContent: 'center' }}
+              onClick={() => { if (window.confirm('Delete this document for everyone? This cannot be undone.')) void remove(); }}>
+              Delete document
+            </button>
+          )}
+        </aside>
+      </div>
+    </>
   );
 }

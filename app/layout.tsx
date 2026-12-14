@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import '@fontsource-variable/fraunces';
-import '@fontsource-variable/fraunces/wght-italic.css';
 import '@fontsource-variable/manrope';
 import '@fontsource/jetbrains-mono/500.css';
 import './globals.css';

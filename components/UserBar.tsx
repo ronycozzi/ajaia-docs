@@ -1,12 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { initials, userColor } from '@/lib/ui';
 
-export function initials(name: string) {
-  return name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
-}
-
-export default function UserBar({ user, children }: { user: { name: string; email: string }; children?: React.ReactNode }) {
+export default function UserBar({ user }: { user: { id: string; name: string; email: string } }) {
   const router = useRouter();
   async function signOut() {
     await fetch('/api/session', { method: 'DELETE' });
@@ -15,13 +12,12 @@ export default function UserBar({ user, children }: { user: { name: string; emai
   }
   return (
     <header className="topbar">
-      <Link href="/" className="brand"><span className="brand-mark">A</span>Ajaia Docs</Link>
-      {children}
+      <Link href="/" className="brand">ajaia<span className="brand-dot" />docs</Link>
       <div className="spacer" />
-      <div className="user-chip">
-        <span className="avatar" title={user.email}>{initials(user.name)}</span>
+      <div className="me">
+        <span className="avatar" style={{ ['--c' as string]: userColor(user.id) }} title={user.email}>{initials(user.name)}</span>
         <span>{user.name}</span>
-        <button className="btn" onClick={signOut}>Switch user</button>
+        <button className="btn btn-ghost" onClick={signOut}>Switch desk ↺</button>
       </div>
     </header>
   );

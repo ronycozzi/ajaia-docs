@@ -2,7 +2,6 @@ import { notFound, redirect } from 'next/navigation';
 import { getDocument, listShares } from '@/lib/documents';
 import { HttpError } from '@/lib/errors';
 import { getCurrentUser } from '@/lib/session';
-import UserBar from '@/components/UserBar';
 import DocEditor from '@/components/DocEditor';
 
 export const dynamic = 'force-dynamic';
@@ -16,8 +15,7 @@ export default async function DocPage({ params }: { params: Promise<{ id: string
     const shares = await listShares(id, user.id);
     return (
       <>
-        <UserBar user={user} />
-        <DocEditor doc={doc} initialShares={shares} />
+        <DocEditor doc={doc} initialShares={shares} user={user} />
       </>
     );
   } catch (err) {

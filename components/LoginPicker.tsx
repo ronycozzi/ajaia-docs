@@ -1,7 +1,9 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { initials } from './UserBar';
+import { initials, userColor } from '@/lib/ui';
+
+const TILT = ['-3deg', '1.5deg', '-1deg'];
 
 export default function LoginPicker({ users }: { users: { id: string; name: string; email: string }[] }) {
   const router = useRouter();
@@ -14,14 +16,18 @@ export default function LoginPicker({ users }: { users: { id: string; name: stri
     router.push('/'); router.refresh();
   }
   return (
-    <div>
-      {users.map((u) => (
-        <button key={u.id} className="btn user-option" disabled={!!busy} onClick={() => signIn(u.id)}>
-          <span className="avatar">{initials(u.name)}</span>
-          <span><div className="doc-title">{u.name}</div><div className="doc-meta">{u.email}</div></span>
-        </button>
-      ))}
-      {error && <p className="error">{error}</p>}
-    </div>
+    <>
+      <div className="desk-cards">
+        {users.map((u, i) => (
+          <button key={u.id} className="desk-card" disabled={!!busy} onClick={() => signIn(u.id)}
+            style={{ ['--c' as string]: userColor(u.id), ['--r' as string]: TILT[i % TILT.length] }}>
+            <span className="avatar avatar-lg" style={{ ['--c' as string]: userColor(u.id) }}>{initials(u.name)}</span>
+            <div className="name">{u.name.split(' ')[0]}</div>
+            <div className="mono">{busy === u.id ? 'Opening desk…' : u.email}</div>
+          </button>
+        ))}
+      </div>
+      {error && <p className="toast-error" role="alert">{error}</p>}
+    </>
   );
 }

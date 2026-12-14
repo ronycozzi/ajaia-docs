@@ -54,7 +54,6 @@ button, input, select { font: inherit; color: inherit; }
 /* login */
 .login { min-height: 100vh; display: grid; align-content: center; justify-items: center; padding: 40px 24px; text-align: center; }
 .login h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(44px, 7vw, 88px); line-height: .95; letter-spacing: -.035em; margin: 18px 0 14px; }
-.login h1 em { font-style: italic; font-weight: 400; }
 .login p { color: var(--ink-2); max-width: 520px; margin: 0 auto 40px; }
 .desk-cards { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
 .desk-card { --c: #999; --r: 0deg; width: 210px; padding: 22px; border-radius: 18px; background: var(--sheet); border: 1.5px solid var(--ink); cursor: pointer;
@@ -123,7 +122,7 @@ button, input, select { font: inherit; color: inherit; }
 .ProseMirror strong { color: var(--ink); }
 .ProseMirror ul, .ProseMirror ol { padding-left: 1.4em; margin: 0; } .ProseMirror li p { margin: 0; }
 .ProseMirror ul li::marker { color: var(--ink); }
-.ProseMirror blockquote { margin: 1em 0; padding: 6px 0 6px 20px; border-left: 4px solid var(--mark); font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--ink); }
+.ProseMirror blockquote { margin: 1em 0; padding: 6px 0 6px 20px; border-left: 4px solid var(--mark); font-family: var(--serif); font-size: 20px; color: var(--ink); }
 .ProseMirror code { font-family: var(--mono); background: #f0ebde; padding: 1px 5px; border-radius: 4px; font-size: .9em; }
 .ProseMirror p.is-empty:only-child::before { content: 'Start writing…'; color: #b9b2a3; float: left; height: 0; pointer-events: none; }
 
