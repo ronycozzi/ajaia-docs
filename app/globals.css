@@ -238,3 +238,4 @@ button, input, select { font: inherit; color: inherit; }
   .ProseMirror { font-size: 16px; min-height: 300px; }
   .banner { bottom: 12px; }
 }
+.preview .ProseMirror > :first-child { margin-top: 0; }
