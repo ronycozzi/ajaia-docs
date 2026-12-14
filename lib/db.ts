@@ -1,5 +1,7 @@
 import { SCHEMA_SQL } from './schema';
 
+export const DB_SCHEMA = 'ajaia_docs';
+
 export type Row = Record<string, unknown>;
 
 /** Minimal database surface the app depends on. Two drivers implement it. */
@@ -10,7 +12,8 @@ export interface Db {
 
 async function createPostgresDb(url: string): Promise<Db> {
   const { default: postgres } = await import('postgres');
-  const sql = postgres(url, { ssl: 'require', prepare: false, max: 5 });
+  // All tables live in their own schema so the app can safely share a database.
+  const sql = postgres(url, { ssl: 'require', prepare: false, max: 3, connection: { search_path: DB_SCHEMA } });
   return {
     query: async <T>(text: string, params: unknown[] = []) =>
       (await sql.unsafe(text, params as never[])) as unknown as T[],
@@ -43,10 +46,12 @@ const globalForDb = globalThis as unknown as { __dbPromise?: Promise<Db> };
 export function getDb(): Promise<Db> {
   if (!globalForDb.__dbPromise) {
     globalForDb.__dbPromise = (async () => {
-      const url = process.env.DATABASE_URL;
+      // Prefer the direct (unpooled) URL: session settings like search_path need a real session.
+      const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
       const db = url
         ? await createPostgresDb(url)
         : await createPgliteDb(process.env.PGLITE_DIR ?? './.data/pglite');
+      if (url) await db.exec(`CREATE SCHEMA IF NOT EXISTS ${DB_SCHEMA}`);
       await db.exec(SCHEMA_SQL);
       return db;
     })();
