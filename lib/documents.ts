@@ -143,7 +143,7 @@ export async function updateDocument(
 }
 
 /** Keep a snapshot of the previous state at most every few minutes, or when the author changes. */
-async function maybeSnapshot(docId: string, doc: { title: string; content: string; last_edited_by: string | null }, userId: string) {
+async function maybeSnapshot(docId: string, doc: { title: string; content: string; owner_id: string; last_edited_by: string | null }, userId: string) {
   if (!doc.content) return;
   const db = await getDb();
   const [last] = await db.query<{ age: number; created_by: string | null }>(
@@ -151,12 +151,12 @@ async function maybeSnapshot(docId: string, doc: { title: string; content: strin
        FROM document_versions WHERE document_id = $1 ORDER BY created_at DESC LIMIT 1`,
     [docId],
   );
-  const authorChanged = doc.last_edited_by !== null && doc.last_edited_by !== userId;
+  const authorChanged = (doc.last_edited_by ?? doc.owner_id) !== userId;
   if (!last || Number(last.age) > SNAPSHOT_INTERVAL_SECONDS || authorChanged) {
     await db.query(
       `INSERT INTO document_versions (id, document_id, title, content, created_by, reason)
        VALUES ($1, $2, $3, $4, $5, 'autosave')`,
-      [randomUUID(), docId, doc.title, doc.content, doc.last_edited_by],
+      [randomUUID(), docId, doc.title, doc.content, doc.last_edited_by ?? doc.owner_id],
     );
   }
 }
@@ -166,7 +166,9 @@ export async function listVersions(docId: string, userId: string): Promise<Versi
   const db = await getDb();
   const rows = await db.query<VersionEntry & { head: string }>(
     `SELECT v.id, v.title, v.created_at, u.name AS created_by_name, v.reason, left(v.content, 1200) AS head
-       FROM document_versions v LEFT JOIN users u ON u.id = v.created_by
+       FROM document_versions v
+       JOIN documents d ON d.id = v.document_id
+       LEFT JOIN users u ON u.id = COALESCE(v.created_by, d.owner_id)
       WHERE v.document_id = $1 ORDER BY v.created_at DESC LIMIT 50`,
     [docId],
   );
