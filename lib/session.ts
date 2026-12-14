@@ -6,7 +6,11 @@ import { HttpError } from './errors';
 export const SESSION_COOKIE = 'ajaia_session';
 export interface User { id: string; email: string; name: string }
 
-const secret = () => process.env.SESSION_SECRET || 'dev-only-secret-change-me';
+// SESSION_SECRET if set; otherwise derive one from the (secret) database URL so a fresh
+// deployment works without extra config. Local dev falls back to a fixed dev secret.
+const secret = () =>
+  process.env.SESSION_SECRET ||
+  (process.env.DATABASE_URL ? createHmac('sha256', 'ajaia-session').update(process.env.DATABASE_URL).digest('hex') : 'dev-only-secret-change-me');
 const sign = (value: string) => createHmac('sha256', secret()).update(value).digest('base64url');
 
 export function encodeSession(userId: string) {

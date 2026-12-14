@@ -48,7 +48,7 @@ SESSION_SECRET=any-long-random-string
 ## Deployment
 
 Deployed on Vercel with a free Neon Postgres database (Vercel Marketplace integration sets
-`DATABASE_URL`). `SESSION_SECRET` is set as a Vercel environment variable. No paid services.
+`DATABASE_URL`). `SESSION_SECRET` is optional: if unset, a signing key is derived from `DATABASE_URL`. No paid services.
 
 ## Project layout
 
