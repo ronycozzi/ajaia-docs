@@ -15,6 +15,7 @@ export interface DocSummary {
   updated_at: string;
   role: Exclude<Role, null>;
   excerpt?: string;
+  share_count?: number;
 }
 export interface DocDetail extends DocSummary {
   content: string;
@@ -76,6 +77,7 @@ export async function listDocuments(userId: string) {
   const db = await getDb();
   const rows = await db.query<DocSummary & { head: string }>(
     `SELECT d.id, d.title, d.owner_id, u.name AS owner_name, d.updated_at, left(d.content, 1500) AS head,
+            (SELECT count(*)::int FROM document_shares x WHERE x.document_id = d.id) AS share_count,
             CASE WHEN d.owner_id = $1 THEN 'owner' ELSE s.role END AS role
        FROM documents d
        JOIN users u ON u.id = d.owner_id
@@ -84,7 +86,7 @@ export async function listDocuments(userId: string) {
       ORDER BY d.updated_at DESC`,
     [userId],
   );
-  const docs: DocSummary[] = rows.map(({ head, ...r }) => ({ ...r, excerpt: htmlToText(head).slice(0, 180) }));
+  const docs: DocSummary[] = rows.map(({ head, ...r }) => ({ ...r, share_count: Number(r.share_count ?? 0), excerpt: htmlToText(head).slice(0, 180) }));
   return {
     owned: docs.filter((r) => r.role === 'owner'),
     shared: docs.filter((r) => r.role !== 'owner'),

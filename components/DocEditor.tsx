@@ -196,6 +196,18 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
     setHistoryKey((k) => k + 1);
   }
 
+  // Ctrl/Cmd+S saves immediately instead of opening the browser's "save page" dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void flush().then(() => { setNotice('Saved'); setTimeout(() => setNotice(''), 1500); });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flush]);
+
   // Warn before leaving with unsaved changes, and flush when navigating away inside the app.
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {

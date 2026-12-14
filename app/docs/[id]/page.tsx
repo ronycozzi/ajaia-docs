@@ -6,6 +6,13 @@ import DocEditor from '@/components/DocEditor';
 
 export const dynamic = 'force-dynamic';
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) return { title: 'Ajaia Docs' };
+  try { return { title: `${(await getDocument((await params).id, user.id)).title} · Ajaia Docs` }; }
+  catch { return { title: 'Ajaia Docs' }; }
+}
+
 export default async function DocPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');

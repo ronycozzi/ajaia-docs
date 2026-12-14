@@ -15,6 +15,7 @@ function DocCard({ d, shared }: { d: DocSummary; shared?: boolean }) {
       <div className="foot">
         <span className="mono" suppressHydrationWarning>{relativeTime(d.updated_at)}</span>
         {shared && <span className={`tag ${d.role === 'viewer' ? 'tag-view' : 'tag-edit'}`}>{d.role === 'viewer' ? 'can view' : 'can edit'}</span>}
+        {!shared && (d.share_count ?? 0) > 0 && <span className="tag tag-view" title="Shared with teammates">↗ shared · {d.share_count}</span>}
       </div>
     </Link>
   );
