@@ -9,7 +9,7 @@ share with another user → reopen later — with correct access rules, rather t
 |---|---|
 | **Next.js 15 (App Router) + TypeScript** | One codebase for UI and API, trivial Vercel deploy, server components render the dashboard with no client fetch. |
 | **TipTap 3 (ProseMirror)** | Mature rich-text engine with schema-based content; gives a usable editor fast and drops any markup outside its schema. |
-| **Postgres** (Neon in prod, **PGlite** locally/tests) | Relational data (users, documents, shares) fits SQL. PGlite is real Postgres in-process, so reviewers run locally with zero setup and tests hit the same SQL as production. |
+| **Postgres** (Prisma Postgres in prod, **PGlite** locally/tests) | Relational data (users, documents, shares) fits SQL. PGlite is real Postgres in-process, so reviewers run locally with zero setup and tests hit the same SQL as production. Tables sit in an `ajaia_docs` schema. |
 | **Route handlers + a small data layer** | `lib/documents.ts` is the single place where reads/writes happen, and every function takes the acting `userId` and checks permissions first. |
 
 ## Data model

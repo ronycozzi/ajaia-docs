@@ -2,13 +2,13 @@
 
 | Item | Where |
 |---|---|
-| Live product | LIVE_URL_PLACEHOLDER |
-| Source code | `ajaia-docs/` folder in this Drive folder (also on GitHub, see README) |
+| Live product | https://ajaia-docs-one-virid.vercel.app |
+| Source code | `ajaia-docs-source.zip` in this folder, and https://github.com/ronycozzi/ajaia-docs |
 | Setup & run instructions | `README.md` |
 | Architecture note | `ARCHITECTURE.md` |
 | AI workflow note | `AI_WORKFLOW.md` |
 | Walkthrough video URL | `VIDEO_URL.txt` |
-| Screenshots | `screenshots/` |
+| Screenshots | `1-sign-in.png` … `5-viewer-read-only.png` |
 
 **Test accounts:** alice@ajaia.test, bob@ajaia.test, carol@ajaia.test. No password: pick one on the sign-in page.
 

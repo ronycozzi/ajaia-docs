@@ -3,7 +3,7 @@
 A lightweight collaborative document editor inspired by Google Docs. Built for the Ajaia
 AI-Native Full Stack Developer assignment.
 
-**Live demo:** LIVE_URL_PLACEHOLDER
+**Live demo:** https://ajaia-docs-one-virid.vercel.app
 **Demo accounts (no password, pick one on the sign-in screen):**
 
 | User | Email |
@@ -41,14 +41,14 @@ The schema and the three demo users are created automatically on first request.
 To use a hosted Postgres instead, copy `.env.example` to `.env.local` and set:
 
 ```
-DATABASE_URL=postgres://...      # e.g. a free Neon database
+DATABASE_URL=postgres://...      # any Postgres, e.g. a free Prisma Postgres or Neon database
 SESSION_SECRET=any-long-random-string
 ```
 
 ## Deployment
 
-Deployed on Vercel with a free Neon Postgres database (Vercel Marketplace integration sets
-`DATABASE_URL`). `SESSION_SECRET` is optional: if unset, a signing key is derived from `DATABASE_URL`. No paid services.
+Deployed on Vercel with a free Prisma Postgres database (the Vercel Marketplace integration sets
+`DATABASE_URL`). Tables live in their own `ajaia_docs` schema. `SESSION_SECRET` is optional: if unset, a signing key is derived from `DATABASE_URL`. No paid services.
 
 ## Project layout
 
