@@ -8,7 +8,7 @@
 | Architecture note | `ARCHITECTURE.md` |
 | AI workflow note | `AI_WORKFLOW.md` |
 | Walkthrough video URL | `VIDEO_URL.txt` |
-| Screenshots | `1-sign-in.png` … `5-viewer-read-only.png` |
+| Screenshots | `1-sign-in.png` … `7-mobile-dashboard.png` (incl. live presence and version history) |
 
 **Test accounts:** alice@ajaia.test, bob@ajaia.test, carol@ajaia.test. No password: pick one on the sign-in page.
 
