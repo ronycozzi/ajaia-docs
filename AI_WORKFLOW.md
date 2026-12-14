@@ -24,7 +24,7 @@
 - **Scope:** rejected real auth and real-time co-editing to finish, deploy and test the core flow.
 
 ## How I verified correctness and UX
-- `npm test`: 11 tests run the data layer against real Postgres (PGlite), not mocks.
+- `npm test`: 12 tests run the data layer against real Postgres (PGlite), not mocks.
 - `next build` with type checking on every change.
 - API smoke tests with curl: sign-in, create, import `.md`, share, reject `.png`, reject invalid JSON.
 - End-to-end browser test on the **live** URL: Alice creates a doc with H1, bold and a list, reloads (content

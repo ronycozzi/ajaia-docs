@@ -38,15 +38,16 @@ document_shares(document_id → documents ON DELETE CASCADE, user_id → users, 
   and warns before closing the tab with unsaved changes. No CRDT/real-time merge — out of scope for 4 hours.
 - **Import creates a new document** rather than attaching files: it is the most product-relevant flow
   and needs no blob storage.
-- **Roles (viewer/editor)** were cheap once the share table existed, so they're included (one of the
-  optional stretch items).
+- **Roles (viewer/editor)** and **export (Markdown/HTML/print-to-PDF)** were cheap once the core worked, so
+  they're included (optional stretch items). Export runs in the browser, so no extra server code.
 
 ## Testing
-Vitest, 11 tests in 3 suites:
+Vitest, 12 tests in 4 suites:
 - `access.test.ts` – pure permission matrix.
 - `documents.test.ts` – integration against in-memory Postgres: persistence of formatted content,
   404 for unshared docs, viewer can't edit, editor can edit but can't re-share/delete, unshare revokes.
 - `importer.test.ts` – text escaping, Markdown conversion + script stripping, unsupported/empty files.
+- `markdown.test.ts` – HTML → Markdown export.
 
 ## What I'd do next
-Version history, export, real-time presence, Playwright E2E for the share flow, rate limiting, real auth.
+Version history, real-time presence, Playwright E2E for the share flow, rate limiting, real auth.

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocDetail, ShareEntry } from '@/lib/documents';
 import SharePanel from './SharePanel';
+import { htmlToMarkdown } from '@/lib/markdown';
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
@@ -44,6 +45,9 @@ function Toolbar({ editor }: { editor: Editor }) {
       {btn('•', 'Bulleted list', s.bullet, () => c().toggleBulletList().run())}
       {btn('1.', 'Numbered list', s.ordered, () => c().toggleOrderedList().run())}
       {btn('❝', 'Quote', s.quote, () => c().toggleBlockquote().run())}
+      {btn('—', 'Divider line', false, () => c().setHorizontalRule().run())}
+      <span className="tb-sep" />
+      {btn('⌫ Format', 'Clear formatting', false, () => c().unsetAllMarks().clearNodes().run())}
     </div>
   );
 }
@@ -125,6 +129,33 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
     if (next !== savedTitle) { schedule({ title: next }); void flush(); }
   }
 
+  const [copied, setCopied] = useState(false);
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch {}
+  }
+  function download(kind: 'html' | 'md') {
+    if (!editor) return;
+    const html = editor.getHTML();
+    const body = kind === 'html'
+      ? `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body><h1>${title}</h1>${html}</body></html>`
+      : `# ${title}\n\n${htmlToMarkdown(html)}`;
+    const blob = new Blob([body], { type: kind === 'html' ? 'text/html' : 'text/markdown' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(title || 'document').replace(/[^\w\- ]+/g, '').trim() || 'document'}.${kind}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  async function duplicate() {
+    if (!editor) return;
+    const res = await fetch('/api/documents', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: `Copy of ${title}`.slice(0, 200), content: editor.getHTML() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) router.push(`/docs/${data.id}`); else setError(data.error ?? 'Could not duplicate');
+  }
+
   async function remove() {
     if (doc.role !== 'owner') return;
     const res = await fetch(`/api/documents/${doc.id}`, { method: 'DELETE' });
@@ -137,7 +168,11 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
     <>
       <div className="doc-bar">
         <Link href="/" className="brand" aria-label="Back to your desk">ajaia<span className="brand-dot" />docs</Link>
-        <Link href="/" className="btn btn-ghost">← Desk</Link>
+        <div className="nav-btns">
+          <button className="icon-btn" title="Back" aria-label="Back" onClick={() => router.back()}>←</button>
+          <button className="icon-btn" title="Forward" aria-label="Forward" onClick={() => router.forward()}>→</button>
+          <Link href="/" className="icon-btn" title="All documents" aria-label="All documents">⌂</Link>
+        </div>
         <span className="mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320 }}>/ {title || 'Untitled document'}</span>
         <div className="spacer" />
         {editable
@@ -170,6 +205,14 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
         </section>
         <aside>
           <SharePanel doc={doc} shares={shares} onChange={setShares} />
+          <div className="panel actions">
+            <span className="mono">quick actions</span>
+            <button className="act" onClick={copyLink}>🔗 {copied ? 'Link copied!' : 'Copy link'}</button>
+            <button className="act" onClick={duplicate}>⧉ Make a copy</button>
+            <button className="act" onClick={() => download('md')}>↓ Download .md</button>
+            <button className="act" onClick={() => download('html')}>↓ Download .html</button>
+            <button className="act" onClick={() => window.print()}>⎙ Print / Save as PDF</button>
+          </div>
           {doc.role === 'owner' && (
             <button className="btn btn-danger" style={{ marginTop: 14, width: '100%', justifyContent: 'center' }}
               onClick={() => { if (window.confirm('Delete this document for everyone? This cannot be undone.')) void remove(); }}>

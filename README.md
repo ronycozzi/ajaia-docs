@@ -22,6 +22,8 @@ then click **Switch user**, sign in as Bob and open it from **Shared with me**.
 - **Rich text:** bold, italic, underline, strikethrough, H1/H2/H3, bulleted and numbered lists, quotes, undo/redo. Keyboard shortcuts work (Ctrl+B/I/U).
 - **File import:** upload a `.txt`, `.md` or `.docx` file (max 2 MB) and it becomes a new editable document. Markdown and Word formatting (headings, bold, lists) is preserved. Other file types are rejected with a clear message.
 - **Sharing:** every document has an owner. The owner can share by email as **Can edit** or **Can view**, change the role, or remove access. The dashboard separates **My documents** from **Shared with me**. Viewers get a read-only editor.
+- **Helpful extras:** back / forward / home buttons, search and A–Z sort on the dashboard, copy link, make a copy,
+  download as Markdown or HTML, print / save as PDF, clear formatting, divider line, word count and reading time.
 - **Persistence:** Postgres. Documents are stored as HTML produced by the editor, so formatting survives refresh.
 
 ## Run locally
@@ -31,7 +33,7 @@ Requirements: Node.js 20+.
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # 11 tests: access rules, document/sharing flows, file import
+npm test           # 12 tests: access rules, document/sharing flows, file import, markdown export
 ```
 
 No database setup is needed locally: without `DATABASE_URL` the app uses
@@ -72,8 +74,8 @@ tests/                  Vitest suites (run against in-memory Postgres)
 **Working end to end:** everything listed under Features, on the live deployment.
 
 **Intentionally not built:** real authentication (mocked by design, see ARCHITECTURE.md),
-real-time co-editing (last write wins), comments, version history, export.
+real-time co-editing (last write wins), comments, version history.
 
-**Next 2–4 hours:** version history (snapshot table + restore), export to Markdown/PDF,
+**Next 2–4 hours:** version history (snapshot table + restore), importing into an existing draft,
 presence indicators via polling or websockets, and an end-to-end Playwright test of the
 share flow in CI.
