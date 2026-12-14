@@ -53,7 +53,7 @@ export function ImportCard() {
       onDrop={(e) => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files?.[0]); }}>
       <input ref={input} type="file" accept=".txt,.md,.docx" hidden
         onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
-      <span className="plus" style={{ background: 'var(--sheet)' }}>↥</span>
+      <span className="plus" style={{ background: 'var(--sheet)', color: 'var(--ink)' }}>↥</span>
       <span className="t" style={{ margin: 0 }}>{busy ? 'Importing…' : dragging ? 'Drop it here' : 'Import a file'}</span>
       <span className="mono">.txt · .md · .docx — max 2 MB</span>
       {error && <span className="toast-error" role="alert">{error}</span>}

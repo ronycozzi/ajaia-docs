@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import '@fontsource-variable/fraunces';
-import '@fontsource-variable/manrope';
-import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource-variable/inter';
 import './globals.css';
 
 export const metadata: Metadata = {

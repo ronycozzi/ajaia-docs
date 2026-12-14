@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 function DocCard({ d, shared }: { d: DocSummary; shared?: boolean }) {
   const c = userColor(d.owner_id);
   return (
-    <Link href={`/docs/${d.id}`} className="card" style={{ ['--c' as string]: shared ? c : 'var(--mark)' }}>
+    <Link href={`/docs/${d.id}`} className="card" style={{ ['--c' as string]: shared ? c : 'var(--accent)' }}>
       {shared && (
         <span className="stamp avatar" style={{ ['--c' as string]: c }} title={`Owned by ${d.owner_name}`}>{initials(d.owner_name)}</span>
       )}
