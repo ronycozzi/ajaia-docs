@@ -1,0 +1,79 @@
+# Ajaia Docs
+
+A lightweight collaborative document editor inspired by Google Docs. Built for the Ajaia
+AI-Native Full Stack Developer assignment.
+
+**Live demo:** LIVE_URL_PLACEHOLDER
+**Demo accounts (no password, pick one on the sign-in screen):**
+
+| User | Email |
+|------|-------|
+| Alice Martin | alice@ajaia.test |
+| Bob Chen | bob@ajaia.test |
+| Carol Diaz | carol@ajaia.test |
+
+To test sharing: sign in as Alice, create a document, share it with `bob@ajaia.test`,
+then click **Switch user**, sign in as Bob and open it from **Shared with me**.
+(Or use a second browser / incognito window to be both users at once.)
+
+## Features
+
+- **Documents:** create, rename (click the title), edit, autosave (~0.8 s after you stop typing), reopen, delete (owner only).
+- **Rich text:** bold, italic, underline, strikethrough, H1/H2/H3, bulleted and numbered lists, quotes, undo/redo. Keyboard shortcuts work (Ctrl+B/I/U).
+- **File import:** upload a `.txt`, `.md` or `.docx` file (max 2 MB) and it becomes a new editable document. Markdown and Word formatting (headings, bold, lists) is preserved. Other file types are rejected with a clear message.
+- **Sharing:** every document has an owner. The owner can share by email as **Can edit** or **Can view**, change the role, or remove access. The dashboard separates **My documents** from **Shared with me**. Viewers get a read-only editor.
+- **Persistence:** Postgres. Documents are stored as HTML produced by the editor, so formatting survives refresh.
+
+## Run locally
+
+Requirements: Node.js 20+.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # 11 tests: access rules, document/sharing flows, file import
+```
+
+No database setup is needed locally: without `DATABASE_URL` the app uses
+[PGlite](https://pglite.dev) (real Postgres compiled to WASM) and stores data in `./.data/`.
+The schema and the three demo users are created automatically on first request.
+
+To use a hosted Postgres instead, copy `.env.example` to `.env.local` and set:
+
+```
+DATABASE_URL=postgres://...      # e.g. a free Neon database
+SESSION_SECRET=any-long-random-string
+```
+
+## Deployment
+
+Deployed on Vercel with a free Neon Postgres database (Vercel Marketplace integration sets
+`DATABASE_URL`). `SESSION_SECRET` is set as a Vercel environment variable. No paid services.
+
+## Project layout
+
+```
+app/                    Next.js App Router pages + API route handlers
+  api/session           mock sign-in / sign-out (signed cookie)
+  api/documents         list / create; [id] get / update / delete; [id]/shares
+  api/import            multipart upload -> new document
+components/             DocEditor (TipTap), SharePanel, DashboardActions, ...
+lib/
+  access.ts             pure permission rules (owner / editor / viewer)
+  documents.ts          data access + authorization + validation
+  importer.ts           .txt / .md / .docx -> HTML
+  db.ts, schema.ts      Postgres driver selection, schema + seed
+  session.ts            HMAC-signed session cookie
+tests/                  Vitest suites (run against in-memory Postgres)
+```
+
+## Status
+
+**Working end to end:** everything listed under Features, on the live deployment.
+
+**Intentionally not built:** real authentication (mocked by design, see ARCHITECTURE.md),
+real-time co-editing (last write wins), comments, version history, export.
+
+**Next 2–4 hours:** version history (snapshot table + restore), export to Markdown/PDF,
+presence indicators via polling or websockets, and an end-to-end Playwright test of the
+share flow in CI.
