@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { HttpError } from './errors';
+import { ConflictError, HttpError } from './errors';
 
 /** Wrap a route handler so thrown HttpErrors become JSON responses. */
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
@@ -7,6 +7,9 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
     try {
       return await fn(...args);
     } catch (err) {
+      if (err instanceof ConflictError) {
+        return NextResponse.json({ error: err.message, latest: err.latest }, { status: 409 });
+      }
       if (err instanceof HttpError) {
         return NextResponse.json({ error: err.message }, { status: err.status });
       }

@@ -24,10 +24,14 @@
 - **Scope:** rejected real auth and real-time co-editing to finish, deploy and test the core flow.
 
 ## How I verified correctness and UX
-- `npm test`: 12 tests run the data layer against real Postgres (PGlite), not mocks.
+- `npm test`: 16 tests run the data layer against real Postgres (PGlite), not mocks.
 - `next build` with type checking on every change.
 - API smoke tests with curl: sign-in, create, import `.md`, share, reject `.png`, reject invalid JSON.
 - End-to-end browser test on the **live** URL: Alice creates a doc with H1, bold and a list, reloads (content
   persists), shares as viewer with Bob; Bob sees it under "Passed to you" and the editor is read-only;
   Carol (no access) gets 404.
+- Two-browser test of collaboration: presence shows "Bob is here", an idle editor picks up Bob's save, a
+  simultaneous edit produces the 409 prompt and "Keep mine" saves cleanly, history restore works.
+- Caught a real bug this way: the presence effect re-ran when the editor initialised, and its cleanup
+  ("leave") raced the next heartbeat, hiding the other user for up to 4 s. Fixed by reading the editor from a ref.
 - Manual review of every screen as owner, editor and viewer.

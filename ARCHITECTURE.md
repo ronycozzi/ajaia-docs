@@ -15,7 +15,9 @@ share with another user → reopen later — with correct access rules, rather t
 ## Data model
 ```
 users(id, email, name)                       -- 3 seeded demo users
-documents(id, owner_id → users, title, content HTML, created_at, updated_at)
+documents(id, owner_id → users, title, content HTML, version, last_edited_by, created_at, updated_at)
+document_versions(id, document_id → documents ON DELETE CASCADE, title, content, created_by, reason, created_at)
+document_presence(document_id, user_id, seen_at)   -- heartbeat, 20 s window
 document_shares(document_id → documents ON DELETE CASCADE, user_id → users, role 'editor'|'viewer')
   PRIMARY KEY (document_id, user_id)          -- one share per user, upsert to change role
 ```
@@ -33,21 +35,31 @@ document_shares(document_id → documents ON DELETE CASCADE, user_id → users, 
 - **Store HTML, not ProseMirror JSON.** Imports (Markdown/Word) naturally produce HTML, and HTML is
   portable for a future export. The editor re-parses it through its schema on load; imported HTML is
   additionally stripped of scripts/handlers before storage. Size limits: 1 MB per document, 2 MB per upload.
-- **Autosave with debounce, last write wins.** Saves 800 ms after typing stops, shows status
-  (Saving… / All changes saved / error), retries on network/5xx errors, stops on 4xx (e.g. access revoked),
-  and warns before closing the tab with unsaved changes. No CRDT/real-time merge — out of scope for 4 hours.
+- **Autosave with optimistic concurrency.** Saves 800 ms after typing stops, shows status, retries on
+  network/5xx errors, stops on 4xx (e.g. access revoked), and warns before closing the tab with unsaved
+  changes. Each document has an integer `version`; a save carries `baseVersion` and the UPDATE only matches
+  `WHERE version = $base`. A stale save gets **409** with the latest document, so two editors can't silently
+  overwrite each other. I chose this over a CRDT (Yjs) because it is small, testable and correct for the timebox;
+  CRDT co-editing is the natural next step.
+- **Live presence via polling, not websockets.** A 4-second heartbeat (`document_presence` table) returns who
+  else is here and the latest version. Idle clients pull new content automatically; clients with local edits get
+  the conflict prompt instead. Polling works on serverless (Vercel) with no extra infrastructure.
+- **Version history.** `document_versions` stores a snapshot of the previous state at most every 5 minutes or when
+  the author changes. Restoring first snapshots the current state (reason `before-restore`), so it is undoable.
+  Previews render through the read-only editor schema, never as raw HTML.
 - **Import creates a new document** rather than attaching files: it is the most product-relevant flow
   and needs no blob storage.
 - **Roles (viewer/editor)** and **export (Markdown/HTML/print-to-PDF)** were cheap once the core worked, so
   they're included (optional stretch items). Export runs in the browser, so no extra server code.
 
 ## Testing
-Vitest, 12 tests in 4 suites:
+Vitest, 16 tests in 5 suites (CI runs type-check, tests and build on every push):
 - `access.test.ts` – pure permission matrix.
 - `documents.test.ts` – integration against in-memory Postgres: persistence of formatted content,
   404 for unshared docs, viewer can't edit, editor can edit but can't re-share/delete, unshare revokes.
 - `importer.test.ts` – text escaping, Markdown conversion + script stripping, unsupported/empty files.
 - `markdown.test.ts` – HTML → Markdown export.
+- `collaboration.test.ts` – stale save → 409 with latest doc, version snapshots + restore (+ undo), viewers can't restore, presence.
 
 ## What I'd do next
-Version history, real-time presence, Playwright E2E for the share flow, rate limiting, real auth.
+CRDT co-editing (Yjs + websockets), comments, Playwright E2E for the share flow, rate limiting, real auth.

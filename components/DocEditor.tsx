@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocDetail, ShareEntry } from '@/lib/documents';
 import SharePanel from './SharePanel';
+import HistoryPanel from './HistoryPanel';
 import { htmlToMarkdown } from '@/lib/markdown';
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
@@ -68,35 +69,53 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
   const countWords = (e: Editor) => setWords(e.getText().match(/\S+/g)?.length ?? 0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<{ title?: string; content?: string }>({});
+  const baseVersion = useRef(doc.version);
+  const saving = useRef(false);
+  const [conflict, setConflictState] = useState<DocDetail | null>(null);
+  const conflictRef = useRef<DocDetail | null>(null);
+  const setConflict = (c: DocDetail | null) => { conflictRef.current = c; setConflictState(c); };
+  const [viewers, setViewers] = useState<{ user_id: string; name: string }[]>([]);
+  const [notice, setNotice] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyKey, setHistoryKey] = useState(0);
 
   const flush = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const patch = pending.current;
     if (patch.title === undefined && patch.content === undefined) return;
     pending.current = {};
-    setStatus('saving');
+    setStatus('saving'); saving.current = true;
     try {
+      const body = patch.content !== undefined ? { ...patch, baseVersion: baseVersion.current } : patch;
       const res = await fetch(`/api/documents/${doc.id}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409) {
+        // Someone else saved first: keep our text locally and let the user decide.
+        pending.current = { ...patch, ...pending.current };
+        setConflict(data.latest); setStatus('error'); setError('Not saved — newer version exists');
+        return;
+      }
       if (!res.ok) {
         // Client errors (403/400) won't fix themselves: surface them and stop retrying.
         if (res.status < 500) { setError(data.error ?? 'Could not save'); setStatus('error'); return; }
         throw new Error(data.error);
       }
       if (patch.title !== undefined) setSavedTitle(data.title);
+      baseVersion.current = data.version;
       setError('');
       setStatus(pending.current.title !== undefined || pending.current.content !== undefined ? 'dirty' : 'saved');
     } catch {
       pending.current = { ...patch, ...pending.current };
       setStatus('error');
       timer.current = setTimeout(flush, 3000);
-    }
+    } finally { saving.current = false; }
   }, [doc.id]);
 
   const schedule = useCallback((patch: { title?: string; content?: string }) => {
     pending.current = { ...pending.current, ...patch };
+    if (conflictRef.current) { setStatus('error'); return; }   // hold saves until the conflict is resolved
     setStatus('dirty');
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 800);
@@ -113,6 +132,69 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
     onCreate: ({ editor: e }) => countWords(e),
     onUpdate: ({ editor: e }) => { countWords(e); schedule({ content: e.getHTML() }); },
   });
+
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+  const applyRemote = useCallback((latest: DocDetail) => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    ed.commands.setContent(latest.content || '<p></p>', { emitUpdate: false });
+    countWords(ed);
+    setTitle(latest.title); setSavedTitle(latest.title);
+    baseVersion.current = latest.version;
+  }, []);
+
+  // Live collaboration: heartbeat every 4 s → who else is here + pick up other people's saves.
+  useEffect(() => {
+    let alive = true;
+    const beat = async () => {
+      try {
+        const res = await fetch(`/api/documents/${doc.id}/presence`, { method: 'POST' });
+        if (!res.ok || !alive) return;
+        const p = await res.json();
+        setViewers(p.viewers);
+        const dirty = pending.current.title !== undefined || pending.current.content !== undefined;
+        if (p.version > baseVersion.current && !saving.current && !conflictRef.current) {
+          const latest: DocDetail = await (await fetch(`/api/documents/${doc.id}`)).json();
+          if (!alive || latest.version <= baseVersion.current) return;
+          if (dirty) setConflict(latest);
+          else {
+            applyRemote(latest);
+            setNotice(`Updated with ${latest.last_edited_by_name ?? 'a teammate'}'s changes`);
+            setTimeout(() => setNotice(''), 3500);
+            setHistoryKey((k) => k + 1);
+          }
+        }
+      } catch {}
+    };
+    void beat();
+    const id = setInterval(beat, 4000);
+    return () => {
+      alive = false; clearInterval(id);
+      void fetch(`/api/documents/${doc.id}/presence`, { method: 'DELETE', keepalive: true }).catch(() => {});
+    };
+  }, [doc.id, applyRemote]);
+
+  function resolveConflict(choice: 'theirs' | 'mine') {
+    const latest = conflictRef.current;
+    if (!latest || !editor) return;
+    setConflict(null); setError('');
+    if (choice === 'theirs') {
+      pending.current = {};
+      applyRemote(latest); setStatus('saved');
+    } else {
+      baseVersion.current = latest.version;
+      pending.current = { ...pending.current, content: editor.getHTML() };
+      void flush();
+    }
+  }
+
+  async function onRestored(latest: DocDetail) {
+    pending.current = {};
+    applyRemote(latest); setStatus('saved');
+    setNotice('Version restored'); setTimeout(() => setNotice(''), 3000);
+    setHistoryKey((k) => k + 1);
+  }
 
   // Warn before leaving with unsaved changes, and flush when navigating away inside the app.
   useEffect(() => {
@@ -178,6 +260,15 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
         {editable
           ? <span className={`status mono ${status}`} aria-live="polite"><i />{error || STATUS_TEXT[status]}</span>
           : <span className="readonly">👁 View only</span>}
+        {viewers.length > 0 && (
+          <span className="live" title={`${viewers.map((v) => v.name).join(', ')} ${viewers.length > 1 ? 'are' : 'is'} here now`}>
+            <i />
+            {viewers.map((v) => (
+              <span key={v.user_id} className="avatar live-avatar" style={{ ['--c' as string]: userColor(v.user_id) }}>{initials(v.name)}</span>
+            ))}
+            <span className="mono">{viewers.length === 1 ? `${viewers[0].name.split(' ')[0]} is here` : `${viewers.length} here`}</span>
+          </span>
+        )}
         <span className="stack" title={people.map((p) => p.name).join(', ')}>
           {people.map((p) => (
             <span key={p.user_id} className="avatar" style={{ ['--c' as string]: userColor(p.user_id) }}>{initials(p.name)}</span>
@@ -187,6 +278,16 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
       </div>
       <div className="desk">
         <section>
+          {conflict && (
+            <div className="banner banner-warn" role="alert">
+              <span><b>{conflict.last_edited_by_name ?? 'Someone'}</b> saved changes while you were editing. Your text is still here — nothing was lost.</span>
+              <span style={{ display: 'flex', gap: 8 }}>
+                <button className="btn" onClick={() => resolveConflict('theirs')}>Load their version</button>
+                <button className="btn btn-ink" onClick={() => resolveConflict('mine')}>Keep mine</button>
+              </span>
+            </div>
+          )}
+          {notice && <div className="banner banner-info" role="status">{notice}</div>}
           {editor && editable && <Toolbar editor={editor} />}
           <article className="sheet">
             <input className="sheet-title" value={title} disabled={!editable} maxLength={200} aria-label="Document title"
@@ -204,9 +305,11 @@ export default function DocEditor({ doc, initialShares, user }: { doc: DocDetail
           </article>
         </section>
         <aside>
+          {showHistory && <HistoryPanel key={historyKey} docId={doc.id} canRestore={editable} onRestored={onRestored} />}
           <SharePanel doc={doc} shares={shares} onChange={setShares} />
           <div className="panel actions">
             <span className="mono">quick actions</span>
+            <button className="act" onClick={() => setShowHistory((v) => !v)}>🕘 {showHistory ? 'Hide version history' : 'Version history'}</button>
             <button className="act" onClick={copyLink}>🔗 {copied ? 'Link copied!' : 'Copy link'}</button>
             <button className="act" onClick={duplicate}>⧉ Make a copy</button>
             <button className="act" onClick={() => download('md')}>↓ Download .md</button>

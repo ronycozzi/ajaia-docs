@@ -13,9 +13,10 @@
 **Test accounts:** alice@ajaia.test, bob@ajaia.test, carol@ajaia.test. No password: pick one on the sign-in page.
 
 **Working:** create, rename, edit with rich text, autosave and reopen; import .txt/.md/.docx; owner shares
-as editor or viewer, revokes access; "My documents" vs "Shared with me"; Postgres persistence; export to Markdown/HTML/PDF; search; 12 automated tests.
+as editor or viewer, revokes access; "My documents" vs "Shared with me"; Postgres persistence; live presence + auto-refresh; 409 conflict protection; version history with restore;
+export to Markdown/HTML/PDF; search; 16 automated tests + GitHub Actions CI.
 
-**Incomplete / deprioritized:** real authentication (mocked), real-time co-editing (last write wins),
-comments, version history.
+**Incomplete / deprioritized:** real authentication (mocked), character-level CRDT co-editing, comments.
+The walkthrough video was recorded before presence, conflict protection and version history were added — see README.
 
-**Next 2–4 hours:** version history, presence indicators, Playwright E2E in CI.
+**Next 2–4 hours:** CRDT co-editing (Yjs), comments, Playwright E2E in CI.
