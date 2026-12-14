@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from './db';
 import { canDelete, canEdit, canManageSharing, canView, resolveRole, type Role, type ShareRole } from './access';
+import { htmlToText } from './ui';
 import { badRequest, forbidden, notFound } from './errors';
 
 export const MAX_TITLE = 200;
@@ -13,6 +14,7 @@ export interface DocSummary {
   owner_name: string;
   updated_at: string;
   role: Exclude<Role, null>;
+  excerpt?: string;
 }
 export interface DocDetail extends DocSummary {
   content: string;
@@ -58,8 +60,8 @@ async function loadWithRole(docId: string, userId: string) {
 
 export async function listDocuments(userId: string) {
   const db = await getDb();
-  const rows = await db.query<DocSummary>(
-    `SELECT d.id, d.title, d.owner_id, u.name AS owner_name, d.updated_at,
+  const rows = await db.query<DocSummary & { head: string }>(
+    `SELECT d.id, d.title, d.owner_id, u.name AS owner_name, d.updated_at, left(d.content, 1500) AS head,
             CASE WHEN d.owner_id = $1 THEN 'owner' ELSE s.role END AS role
        FROM documents d
        JOIN users u ON u.id = d.owner_id
@@ -68,9 +70,10 @@ export async function listDocuments(userId: string) {
       ORDER BY d.updated_at DESC`,
     [userId],
   );
+  const docs: DocSummary[] = rows.map(({ head, ...r }) => ({ ...r, excerpt: htmlToText(head).slice(0, 180) }));
   return {
-    owned: rows.filter((r) => r.role === 'owner'),
-    shared: rows.filter((r) => r.role !== 'owner'),
+    owned: docs.filter((r) => r.role === 'owner'),
+    shared: docs.filter((r) => r.role !== 'owner'),
   };
 }
 
